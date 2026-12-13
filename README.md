@@ -61,6 +61,7 @@ Push to `main`, then in the GitHub repo go to **Settings → Pages → Deploy fr
 
 ## How playing works
 1. A family signs in, works through the rounds in any order and comes back whenever they like. Answers save automatically.
+   Several family members can sign in to the same team at once: every open device picks up the others' answers within about 15 seconds. If two people change the same question, the last one saved counts.
 2. When they're done they review their answers and **Submit**, which locks them in. You can **Reopen** a team from the admin page.
 3. You mark free-text answers as they come in on `admin.html`.
 4. When you're ready, turn on **Reveal answers & scores** and **Show leaderboard**. Use **CSV** to download everything.

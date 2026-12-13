@@ -180,6 +180,7 @@ input:disabled, textarea:disabled { opacity: .7; }
 .save-state { font-size: 0.8125rem; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; min-height: 20px; }
 .save-state.ok { color: var(--green); }
 .save-state.err { color: #ffb4b7; }
+.save-state.remote { color: var(--blue); }
 .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--gold); animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

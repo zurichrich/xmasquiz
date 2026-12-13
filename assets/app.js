@@ -14,8 +14,13 @@ const state = {
   drafts: {},        // qid → current answer in the UI
   saving: {},        // qid → Promise
   status: {},        // qid → 'saving' | 'ok' | 'err'
+  remote: {},        // qid → true when another device changed it since we last looked
   timers: {},
+  syncing: null,     // Promise of the sync request in flight
 };
+
+const SYNC_MS = 15000;
+let syncTimer;
 
 snow();
 document.title = window.QUIZ_CONFIG?.title || document.title;
@@ -33,6 +38,13 @@ async function start() {
 
 async function loadQuiz() {
   const data = await call('quiz', { token: state.token });
+  applyQuiz(data);
+  route();
+}
+
+/** Take a fresh `quiz` response. Returns the ids of answers another device changed. */
+function applyQuiz(data) {
+  const changed = mergeAnswers(data.questions);
   state.data = data;
   document.title = data.settings.title;
   state.rounds = [];
@@ -40,20 +52,119 @@ async function loadQuiz() {
     let r = state.rounds.find((x) => x.name === q.round);
     if (!r) state.rounds.push((r = { name: q.round, questions: [] }));
     r.questions.push(q);
-    state.saved[q.id] = q.myAnswer;
-    if (!(q.id in state.drafts)) state.drafts[q.id] = q.myAnswer;
   }
   // Keep question order grouped by round, as the tabs show them.
   data.questions = state.rounds.flatMap((r) => r.questions);
-  route();
+  return changed;
+}
+
+/**
+ * Fold the server's answers into ours. An answer the family changed on another device replaces
+ * ours unless this device has an unsaved edit to that question, in which case ours is kept and
+ * will be saved over it.
+ */
+function mergeAnswers(questions) {
+  const changed = [];
+  for (const q of questions) {
+    const server = q.myAnswer ?? '';
+    const known = state.saved[q.id];
+    if (known === undefined) {
+      state.saved[q.id] = server;
+      if (!(q.id in state.drafts)) state.drafts[q.id] = server;
+      continue;
+    }
+    if (server === known) continue;
+    const draft = state.drafts[q.id] ?? '';
+    if (draft !== known) continue; // local edit in progress: it wins when it saves
+    state.saved[q.id] = server;
+    state.drafts[q.id] = server;
+    state.remote[q.id] = true;
+    changed.push(q.id);
+  }
+  return changed;
 }
 
 function route() {
   const d = state.data;
+  const live = d.state === 'open' && !d.finished;
+  if (live) scheduleSync(); else clearTimeout(syncTimer);
   if (d.state === 'notOpen') return renderNotOpen();
   if (d.finished || d.state === 'closed') return renderDone();
   if (state.view === 'review') return renderReview();
   return renderQuiz();
+}
+
+/* ------------------------------------------------------------------ */
+/* Live sync between the family's devices                              */
+/* ------------------------------------------------------------------ */
+
+function scheduleSync(delay = SYNC_MS) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => (document.hidden ? scheduleSync() : syncNow()), delay);
+}
+
+/** Fetch the family's latest answers and show them without disturbing what this device is doing. */
+function syncNow() {
+  if (!state.token || !state.data) return Promise.resolve([]);
+  if (state.syncing) return state.syncing; // share the request already in flight
+  state.syncing = doSync();
+  return state.syncing;
+}
+
+async function doSync() {
+  try {
+    const before = state.data;
+    const data = await call('quiz', { token: state.token });
+    const current = before.questions[state.index]?.id;
+    const changed = applyQuiz(data); // also puts data.questions into round order, like before.questions
+    const shape = (qs) => JSON.stringify(qs.map((q) => [q.id, q.round, q.question, q.media, q.options, q.points]));
+    const sameQuestions = shape(data.questions) === shape(before.questions);
+    const i = data.questions.findIndex((q) => q.id === current);
+    if (i >= 0) state.index = i;
+
+    if (data.finished || data.state !== 'open') {
+      if (data.finished && !before.finished) toast('Your family has submitted the answers');
+      route();
+    } else if (!sameQuestions || (state.view === 'review' && changed.length)) {
+      route();
+    } else if (changed.length) {
+      updateQuizInPlace(changed);
+    }
+    if (changed.length) {
+      toast(changed.length === 1
+        ? 'An answer was updated on another device'
+        : `${changed.length} answers were updated on another device`);
+    }
+    return changed;
+  } catch (err) {
+    if (err instanceof ApiError && /sign in/i.test(err.message)) { signOut(); return []; }
+    return []; // network blips: try again next round
+  } finally {
+    state.syncing = null;
+    if (state.data && state.data.state === 'open' && !state.data.finished) scheduleSync();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.data && state.data.state === 'open' && !state.data.finished) syncNow();
+});
+
+/** Apply remote changes to the question view without re-rendering (keeps music playing and focus). */
+function updateQuizInPlace(changed) {
+  const q = state.data.questions[state.index];
+  if (!q || !document.getElementById('qcard')) return;
+  if (changed.includes(q.id)) {
+    const value = state.drafts[q.id] ?? '';
+    app.querySelectorAll('[data-opt]').forEach((o) => {
+      const on = o.dataset.opt === value;
+      o.classList.toggle('selected', on);
+      o.setAttribute('aria-checked', on);
+    });
+    const ta = document.getElementById('answer');
+    if (ta) ta.value = value;
+    renderSaveState(q.id);
+  }
+  refreshCounts();
 }
 
 /* ------------------------------------------------------------------ */
@@ -103,8 +214,9 @@ function renderLogin(error = '') {
 }
 
 function signOut() {
+  clearTimeout(syncTimer);
   localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: '', data: null, saved: {}, drafts: {}, status: {}, index: 0, view: 'quiz' });
+  Object.assign(state, { token: '', data: null, saved: {}, drafts: {}, status: {}, remote: {}, index: 0, view: 'quiz' });
   renderLogin();
 }
 
@@ -223,7 +335,7 @@ function renderQuiz() {
 
   app.querySelectorAll('[data-round]').forEach((b) => b.addEventListener('click', () => {
     const r = state.rounds.find((x) => x.name === b.dataset.round);
-    goTo(d.questions.indexOf(r.questions[0]));
+    goTo(state.data.questions.indexOf(r.questions[0]));
   }));
   app.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => goTo(state.index + Number(b.dataset.nav))));
   app.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.goto))));
@@ -231,12 +343,13 @@ function renderQuiz() {
 
   app.querySelectorAll('[data-opt]').forEach((b) => b.addEventListener('click', () => {
     state.drafts[q.id] = b.dataset.opt;
+    delete state.remote[q.id];
     app.querySelectorAll('[data-opt]').forEach((o) => {
       const on = o === b;
       o.classList.toggle('selected', on);
       o.setAttribute('aria-checked', on);
     });
-    refreshCounts(q);
+    refreshCounts();
     save(q.id);
   }));
 
@@ -244,7 +357,8 @@ function renderQuiz() {
   if (ta) {
     ta.addEventListener('input', () => {
       state.drafts[q.id] = ta.value;
-      refreshCounts(q);
+      delete state.remote[q.id];
+      refreshCounts();
       clearTimeout(state.timers[q.id]);
       state.timers[q.id] = setTimeout(() => save(q.id), 900);
     });
@@ -258,17 +372,23 @@ function renderQuiz() {
   }
 }
 
-/** Update counters without re-rendering (keeps focus in the textarea). */
-function refreshCounts(q) {
+/** Update progress, round counts and question dots without re-rendering (keeps focus and audio). */
+function refreshCounts() {
   const total = state.data.questions.length;
   const done = answeredCount();
-  app.querySelector('.progress > span').style.width = `${(done / total) * 100}%`;
-  app.querySelector('.progress-meta span').textContent = `${done} of ${total} answered`;
-  const round = state.rounds.find((r) => r.name === q.round);
-  const chip = app.querySelector('.chip.active .count');
-  if (chip) chip.textContent = `${round.questions.filter((x) => String(state.drafts[x.id] ?? '').trim()).length}/${round.questions.length}`;
-  const dot = app.querySelector('.dots .current');
-  if (dot) dot.classList.toggle('answered', !!String(state.drafts[q.id] ?? '').trim());
+  const bar = app.querySelector('.progress > span');
+  if (bar) bar.style.width = `${(done / total) * 100}%`;
+  const meta = app.querySelector('.progress-meta span');
+  if (meta) meta.textContent = `${done} of ${total} answered`;
+  const has = (x) => !!String(state.drafts[x.id] ?? '').trim();
+  app.querySelectorAll('[data-round]').forEach((chip) => {
+    const r = state.rounds.find((x) => x.name === chip.dataset.round);
+    if (r) chip.querySelector('.count').textContent = `${r.questions.filter(has).length}/${r.questions.length}`;
+  });
+  app.querySelectorAll('.dots [data-goto]').forEach((dot) => {
+    const x = state.data.questions[Number(dot.dataset.goto)];
+    if (x) dot.classList.toggle('answered', has(x));
+  });
 }
 
 function goTo(i) {
@@ -348,6 +468,11 @@ function renderSaveState(qid) {
   if (!el || !q || q.id !== qid) return;
   const st = state.status[qid];
   el.className = 'save-state';
+  if (state.remote[qid] && (!st || st.s === 'ok')) {
+    el.classList.add('remote');
+    el.textContent = '↻ Updated on another device';
+    return;
+  }
   if (!st) { el.textContent = ''; return; }
   if (st.s === 'saving') el.innerHTML = '<span class="spinner"></span> Saving…';
   if (st.s === 'ok') { el.classList.add('ok'); el.textContent = '✓ Saved'; }
@@ -414,7 +539,14 @@ function renderReview() {
     btn.innerHTML = '<span class="spinner"></span> Submitting…';
     try {
       await flushAll();
-      const failed = d.questions.filter((q) => (state.drafts[q.id] ?? '') !== (state.saved[q.id] ?? ''));
+      const changed = await syncNow();
+      if (state.data.finished) return;
+      if (changed.length) {
+        renderReview();
+        toast('Your family changed some answers on another device — check them, then submit again');
+        return;
+      }
+      const failed = state.data.questions.filter((q) => (state.drafts[q.id] ?? '') !== (state.saved[q.id] ?? ''));
       if (failed.length) throw new ApiError(`${failed.length} answer(s) couldn't be saved. Check your connection and try again.`);
       await call('finish', { token: state.token });
       await loadQuiz();
