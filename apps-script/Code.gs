@@ -422,11 +422,15 @@ function upsertAnswer_(team, qid, fields, onlyExisting) {
     }
   }
   if (onlyExisting) return false;
-  sheet.appendRow(head.map(function (h) {
+  // Write as plain text: appendRow would let Sheets turn an id like "2.10" into the number 2.1,
+  // which then matches question 2.1 and never matches its own row again (so every save added a row).
+  const r = sheet.getLastRow() + 1;
+  sheet.getRange(r, 1, 1, 2).setNumberFormat('@'); // team and qid columns
+  sheet.getRange(r, 1, 1, head.length).setValues([head.map(function (h) {
     if (h === 'team') return team;
     if (h === 'qid') return qid;
     return h in fields ? fields[h] : '';
-  }));
+  })]);
   return true;
 }
 
@@ -479,7 +483,11 @@ function mimeFromName_(name) {
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
-  try { return fn(); } finally { lock.releaseLock(); }
+  try {
+    const result = fn();
+    SpreadsheetApp.flush(); // make writes visible before the next request takes the lock
+    return result;
+  } finally { lock.releaseLock(); }
 }
 
 /* ------------------------------------------------------------------ */
