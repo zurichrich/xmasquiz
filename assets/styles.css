@@ -43,8 +43,16 @@ body {
 .snow .flake { color: #eaf4ff; text-shadow: 0 0 6px rgba(200, 225, 255, 0.6); }
 .snow .holly { opacity: 0.85; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .snow .holly svg { display: block; width: 100%; height: auto; }
-.snow .holly { pointer-events: auto; cursor: pointer; }
-.snow .holly.opened { visibility: hidden; }
+.snow .holly, .snow .flake { pointer-events: auto; cursor: pointer; }
+.snow .holly.opened, .snow .flake.opened { visibility: hidden; }
+.rocket-flake {
+  position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; line-height: 1; color: #fff;
+  text-shadow: 0 0 6px #fff, 0 0 14px rgba(190, 225, 255, 0.95), 0 0 26px rgba(150, 200, 255, 0.7);
+}
+.spark {
+  position: fixed; z-index: 60; pointer-events: none; border-radius: 50%;
+  box-shadow: 0 0 6px 1px rgba(220, 240, 255, 0.9);
+}
 .xcard { position: fixed; z-index: 60; width: 132px; height: 92px; pointer-events: none; perspective: 500px; }
 .xcard-inside, .xcard-cover { position: absolute; inset: 0; border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
 .xcard-inside {
@@ -98,6 +106,24 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 /* ---------- forms ---------- */
 label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--muted); margin: 0 0 6px; letter-spacing: 0.02em; }
 .field + .field { margin-top: 14px; }
+.btn.ghost.review-link { color: #ff3fa4; font-weight: 700; }
+.btn.ghost.review-link:hover, .btn.ghost.review-link:focus-visible { color: #ff6dbb; }
+.clear-snow {
+  position: fixed; right: 14px; bottom: 14px; z-index: 40;
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; padding: 7px 14px;
+  background: rgba(60, 66, 80, 0.85); color: #c3c8d2; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.clear-snow:hover, .clear-snow:focus-visible { background: rgba(85, 92, 108, 0.95); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .clear-snow { display: none; } }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 70px; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: 0; border-radius: 8px; padding: 6px 10px; background: rgba(255,255,255,0.08);
+  color: var(--muted); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.pw-toggle:hover, .pw-toggle:focus-visible { color: var(--text, #fff); background: rgba(255,255,255,0.14); }
 input[type=text], input[type=password], input[type=number], textarea {
   width: 100%; font: inherit; color: var(--text); background: rgba(0, 0, 0, 0.25);
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 14px; outline: none;

@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241333';
-import { toast, modal, loadMedia, audioPlayer, lightbox } from './ui.js?v=202612241333';
+import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241348';
+import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241348';
 
 const app = document.getElementById('app');
 const PW_KEY = 'xmasquiz.admin';
@@ -34,11 +34,12 @@ function renderLogin(error = '') {
       <h1 class="display">Quiz<em>master</em></h1>
       <p class="muted">Mark answers, watch the scores and reveal results.</p></section>
     <form class="card login-card" id="login">
-      <div class="field"><label for="pw">Admin password</label><input type="password" id="pw" autocomplete="current-password" required></div>
+      <div class="field"><label for="pw">Admin password</label><div class="pw-wrap"><input type="password" id="pw" autocomplete="current-password" required><button type="button" class="pw-toggle" aria-controls="pw" aria-pressed="false">Show</button></div></div>
       <button class="btn primary block" style="margin-top:20px">Open dashboard</button>
       ${error ? `<div class="error">${esc(error)}</div>` : ''}
     </form>`;
   const form = document.getElementById('login');
+  showHide(form);
   form.pw.focus();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

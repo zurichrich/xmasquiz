@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241333';
+import { call, esc } from './api.js?v=202612241348';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -13,6 +13,12 @@ export function snow() {
   if (!el) return;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pile = snowPile(el);
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'clear-snow';
+  clearBtn.textContent = 'Clear snow';
+  clearBtn.addEventListener('click', () => pile.clear());
+  document.body.appendChild(clearBtn);
   const fall = (node, min, max, drift, settles = 0) => {
     const left = rnd(0, 100);
     const dx = rnd(-drift, drift);
@@ -39,6 +45,12 @@ export function snow() {
     f.style.fontSize = `${rnd(14, 30)}px`;
     f.style.opacity = rnd(0.35, 0.8).toFixed(2);
     fall(f, 14, 30, 60, 2);
+    f.addEventListener('click', () => {
+      if (f.classList.contains('opened')) return;
+      launchFlake(f);
+      f.classList.add('opened'); // hidden until it falls again from the top
+      f.addEventListener('animationiteration', () => f.classList.remove('opened'), { once: true });
+    });
   }
   for (let i = 0; i < 6; i++) { // holly
     const h = document.createElement('i');
@@ -136,8 +148,61 @@ function snowPile(container) {
   window.addEventListener('resize', resize);
   setInterval(() => { try { sessionStorage.setItem(KEY, JSON.stringify(cols.map((v) => Math.round(v)))); } catch {} }, 5000);
   requestAnimationFrame(draw);
+  const clear = () => {
+    cols = cols.map(() => 0);
+    dirty = true;
+    try { sessionStorage.removeItem(KEY); } catch {}
+  };
   const heightAt = (x) => cols[Math.max(0, Math.min(cols.length - 1, Math.round(x / STEP)))] || 0;
-  return { add, heightAt };
+  return { add, heightAt, clear };
+}
+
+/** A clicked snowflake rockets up off the top of the screen, leaving a sparkling vapour trail. */
+function launchFlake(flake) {
+  const r = flake.getBoundingClientRect();
+  const size = parseFloat(flake.style.fontSize) || 20;
+  const rocket = document.createElement('div');
+  rocket.className = 'rocket-flake';
+  rocket.textContent = flake.textContent;
+  rocket.style.fontSize = `${size * 1.15}px`;
+  document.body.appendChild(rocket);
+
+  const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+  const wobble = (Math.random() - 0.5) * 120; // drifts a little sideways on the way up
+  const y1 = -80;
+  const duration = 700 + Math.max(0, y0) * 0.6;
+  const start = performance.now();
+  let lastSpark = 0;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const e = t * t * (2.2 - 1.2 * t); // slow start, then whoosh
+    const x = x0 + wobble * Math.sin(t * Math.PI * 0.9);
+    const y = y0 + (y1 - y0) * e;
+    rocket.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${t * 720}deg)`;
+    if (now - lastSpark > 16) { sparkle(x, y + size * 0.4, size); lastSpark = now; }
+    if (t < 1) requestAnimationFrame(step);
+    else rocket.remove();
+  };
+  requestAnimationFrame(step);
+}
+
+const SPARK_COLOURS = ['#ffffff', '#dff0ff', '#ffe9a8', '#bfe0ff'];
+function sparkle(x, y, size) {
+  for (let i = 0; i < 2; i++) {
+    const p = document.createElement('i');
+    p.className = 'spark';
+    const s = 2 + Math.random() * (size / 7);
+    p.style.width = p.style.height = `${s}px`;
+    p.style.left = `${x + (Math.random() - 0.5) * size * 0.5}px`;
+    p.style.top = `${y + (Math.random() - 0.5) * size * 0.3}px`;
+    p.style.background = SPARK_COLOURS[(Math.random() * SPARK_COLOURS.length) | 0];
+    document.body.appendChild(p);
+    const dx = (Math.random() - 0.5) * 30, dy = 10 + Math.random() * 40;
+    p.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.2)`, opacity: 0 },
+    ], { duration: 600 + Math.random() * 700, easing: 'ease-out', fill: 'forwards' }).finished.then(() => p.remove());
+  }
 }
 
 /**
@@ -172,6 +237,20 @@ function christmasCard(from, pile) {
     setTimeout(() => {
       card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' }).finished.then(() => card.remove());
     }, 4000);
+  });
+}
+
+/** Wires up every Show/Hide button inside `root` to reveal or hide its password field. */
+export function showHide(root) {
+  root.querySelectorAll('.pw-toggle').forEach((btn) => {
+    const input = document.getElementById(btn.getAttribute('aria-controls'));
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-pressed', String(show));
+      input.focus();
+    });
   });
 }
 

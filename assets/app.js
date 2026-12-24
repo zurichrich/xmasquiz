@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241333';
-import { snow, toast, modal, lightbox, loadMedia, audioPlayer } from './ui.js?v=202612241333';
+import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241348';
+import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612241348';
 
 const app = document.getElementById('app');
 const TOKEN_KEY = 'xmasquiz.token';
@@ -188,12 +188,16 @@ function renderLogin(error = '') {
       </div>
       <div class="field">
         <label for="pin">PIN</label>
-        <input type="password" id="pin" name="password" autocomplete="current-password" inputmode="numeric" required placeholder="••••">
+        <div class="pw-wrap">
+          <input type="password" id="pin" name="password" autocomplete="current-password" inputmode="numeric" required placeholder="••••">
+          <button type="button" class="pw-toggle" aria-controls="pin" aria-pressed="false">Show</button>
+        </div>
       </div>
       <button class="btn primary block" style="margin-top:20px" type="submit">Start the quiz</button>
       ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
     </form>`;
   const form = document.getElementById('login');
+  showHide(form);
   form.team.focus();
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -327,7 +331,7 @@ function renderQuiz() {
       </div>
     </article>
     <div style="text-align:center;margin-top:18px">
-      <button class="btn ghost sm" data-act="review">Check all your answers &amp; submit</button>
+      <button class="btn ghost sm review-link" data-act="review">Check all your answers &amp; submit</button>
     </div>`;
 
   bindTopbar();
