@@ -417,15 +417,16 @@ function upsertAnswer_(team, qid, fields, onlyExisting) {
     if (String(rows[i][0]).trim() === team && String(rows[i][1]) === qid) {
       const row = rows[i].slice(0, head.length);
       head.forEach(function (h, j) { if (h in fields) row[j] = fields[h]; });
+      sheet.getRange(i + 1, 1, 1, 3).setNumberFormat('@'); // keep answers like "2-1" from becoming dates
       sheet.getRange(i + 1, 1, 1, head.length).setValues([row]);
       return true;
     }
   }
   if (onlyExisting) return false;
-  // Write as plain text: appendRow would let Sheets turn an id like "2.10" into the number 2.1,
-  // which then matches question 2.1 and never matches its own row again (so every save added a row).
+  // Write as plain text: appendRow would let Sheets turn an id like "2.10" into the number 2.1 (which
+  // then matches question 2.1 and never its own row, so every save added a row) and "2-1" into a date.
   const r = sheet.getLastRow() + 1;
-  sheet.getRange(r, 1, 1, 2).setNumberFormat('@'); // team and qid columns
+  sheet.getRange(r, 1, 1, 3).setNumberFormat('@'); // team, qid and answer stay as typed
   sheet.getRange(r, 1, 1, head.length).setValues([head.map(function (h) {
     if (h === 'team') return team;
     if (h === 'qid') return qid;
