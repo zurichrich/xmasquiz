@@ -1,4 +1,4 @@
-import { call, esc } from './api.js';
+import { call, esc } from './api.js?v=202612241328';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -92,7 +92,7 @@ function snowPile(container) {
   }
 
   function add(x, amount) {
-    const sigma = 34, peak = 1.6 * amount, cap = maxH();
+    const sigma = 34, peak = 4 * amount, cap = maxH();
     const c = Math.round(x / STEP);
     const span = Math.ceil((3 * sigma) / STEP);
     for (let i = c - span; i <= c + span; i++) {

@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate, ApiError } from './api.js';
-import { snow, toast, modal, lightbox, loadMedia, audioPlayer } from './ui.js';
+import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241328';
+import { snow, toast, modal, lightbox, loadMedia, audioPlayer } from './ui.js?v=202612241328';
 
 const app = document.getElementById('app');
 const TOKEN_KEY = 'xmasquiz.token';
@@ -327,7 +327,7 @@ function renderQuiz() {
       </div>
     </article>
     <div style="text-align:center;margin-top:18px">
-      <button class="btn ghost sm" data-act="review">See all answers &amp; submit</button>
+      <button class="btn ghost sm" data-act="review">Check all your answers &amp; submit</button>
     </div>`;
 
   bindTopbar();
@@ -501,6 +501,7 @@ function renderReview() {
     ${topbar()}
     ${progress()}
     <section class="card">
+      <button class="btn ghost sm" id="back-top" style="margin-bottom:14px">← Back to the questions</button>
       <h2 class="display" style="font-size:1.7rem">Review your answers</h2>
       <p class="muted" style="margin:8px 0 0">Tap any question to change it. When your family is happy, submit — after that your answers are locked in.</p>
       ${state.rounds.map((r) => `
@@ -521,7 +522,9 @@ function renderReview() {
       ${missing ? `<p class="muted small" style="text-align:right;margin:10px 0 0">${missing} question${missing === 1 ? '' : 's'} still unanswered — you can submit anyway.</p>` : ''}
     </section>`;
   bindTopbar();
-  document.getElementById('back').onclick = () => { state.view = 'quiz'; route(); };
+  const back = () => { state.view = 'quiz'; route(); window.scrollTo(0, 0); };
+  document.getElementById('back').onclick = back;
+  document.getElementById('back-top').onclick = back;
   app.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => {
     state.view = 'quiz';
     goTo(Number(b.dataset.goto));
