@@ -43,8 +43,12 @@ body {
 .snow .flake { color: #eaf4ff; text-shadow: 0 0 6px rgba(200, 225, 255, 0.6); }
 .snow .holly { opacity: 0.85; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .snow .holly svg { display: block; width: 100%; height: auto; }
-.snow .holly, .snow .flake { pointer-events: auto; cursor: pointer; }
-.snow .holly.opened, .snow .flake.opened { visibility: hidden; }
+.snow .holly, .snow .flake, .snow .star { pointer-events: auto; cursor: pointer; }
+.snow .holly.opened, .snow .flake.opened, .snow .star.opened { visibility: hidden; }
+.star-flash {
+  position: fixed; z-index: 60; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,250,225,0.95), rgba(255,210,120,0.5) 40%, rgba(255,200,100,0) 70%);
+}
 .rocket-flake {
   position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; line-height: 1; color: #fff;
   text-shadow: 0 0 6px #fff, 0 0 14px rgba(190, 225, 255, 0.95), 0 0 26px rgba(150, 200, 255, 0.7);

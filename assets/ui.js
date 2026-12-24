@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241512';
+import { call, esc } from './api.js?v=202612241518';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -67,15 +67,25 @@ export function snow() {
       h.addEventListener('animationiteration', () => h.classList.remove('opened'), { once: true });
     });
   }
-  for (let i = 0; i < 22; i++) { // stars, fixed and twinkling
+  for (let i = 0; i < 22; i++) { // five-pointed stars, fixed and twinkling; click one to explode it
     const s = document.createElement('i');
     s.className = 'star';
-    s.textContent = i % 4 ? '✦' : '★';
-    s.style.left = `${rnd(0, 100)}%`;
-    s.style.top = `${rnd(0, 70)}%`;
-    s.style.fontSize = `${rnd(12, 22)}px`;
+    s.textContent = '★';
+    const place = () => {
+      s.style.left = `${rnd(0, 100)}%`;
+      s.style.top = `${rnd(0, 70)}%`;
+    };
+    place();
+    s.style.fontSize = `${rnd(14, 30)}px`; // same range as the snowflakes
     s.style.animationDuration = `${rnd(2.5, 6)}s`;
     s.style.animationDelay = `${-rnd(0, 6)}s`;
+    s.addEventListener('click', () => {
+      if (s.classList.contains('opened')) return;
+      const r = s.getBoundingClientRect();
+      explodeStar(r.left + r.width / 2, r.top + r.height / 2, parseFloat(s.style.fontSize));
+      s.classList.add('opened');
+      setTimeout(() => { place(); s.classList.remove('opened'); }, 4000 + Math.random() * 4000); // a new star appears elsewhere
+    });
     el.appendChild(s);
   }
 }
@@ -187,6 +197,41 @@ function launchFlake(flake) {
 }
 
 const SPARK_COLOURS = ['#ffffff', '#dff0ff', '#ffe9a8', '#bfe0ff'];
+const STAR_COLOURS = ['#fff6d6', '#ffe9a8', '#ffd36b', '#ffb84d', '#ffffff'];
+
+/** A clicked star bursts into a ring of golden sparks with a bright flash. */
+function explodeStar(x, y, size) {
+  const flash = document.createElement('i');
+  flash.className = 'star-flash';
+  flash.style.left = `${x}px`;
+  flash.style.top = `${y}px`;
+  flash.style.width = flash.style.height = `${size * 2.2}px`;
+  document.body.appendChild(flash);
+  flash.animate([
+    { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 1 },
+    { transform: 'translate(-50%, -50%) scale(1.8)', opacity: 0 },
+  ], { duration: 450, easing: 'ease-out', fill: 'forwards' }).finished.then(() => flash.remove());
+
+  const n = 22;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    p.className = 'spark';
+    const s = 2 + Math.random() * (size / 6);
+    p.style.width = p.style.height = `${s}px`;
+    p.style.left = `${x}px`;
+    p.style.top = `${y}px`;
+    p.style.background = STAR_COLOURS[(Math.random() * STAR_COLOURS.length) | 0];
+    document.body.appendChild(p);
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+    const d = size * (2 + Math.random() * 2.5);
+    const dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    p.animate([
+      { transform: 'translate(-50%, -50%)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx * 0.8}px), calc(-50% + ${dy * 0.8}px))`, opacity: 1, offset: 0.6 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 25}px)) scale(0.3)`, opacity: 0 },
+    ], { duration: 900 + Math.random() * 600, easing: 'cubic-bezier(.15,.7,.35,1)', fill: 'forwards' }).finished.then(() => p.remove());
+  }
+}
 function sparkle(x, y, size) {
   for (let i = 0; i < 2; i++) {
     const p = document.createElement('i');
