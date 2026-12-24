@@ -10,7 +10,7 @@
  *
  * Tabs:
  *   Settings  key | value
- *   Teams     team | pin | finishedAt
+ *   Teams     team | pin | finishedAt   (rows without a PIN, or starting with a link, are ignored)
  *   Questions id | round | type | question | media | options | answer | points | past
  *             (past: optional year of the old family quiz a question comes from, shown as a badge)
  *   Answers   team | qid | answer | updatedAt | points | status
@@ -386,7 +386,7 @@ function sheet_(key) {
 function readRows_(key) {
   const values = sheet_(key).getDataRange().getValues();
   const head = SHEETS[key];
-  return values.slice(1).map(function (row) {
+  const rows = values.slice(1).map(function (row) {
     const o = {};
     head.forEach(function (h, i) { o[h] = row[i] === undefined ? '' : row[i]; });
     if ('team' in o) o.team = String(o.team).trim();
@@ -394,6 +394,14 @@ function readRows_(key) {
     if (key === 'questions') o.id = String(o.id).trim(); // a stray space must not turn a blank row into a question
     return o;
   });
+  // A team needs a name and a PIN. Notes kept on the Teams tab (such as links) are ignored, so they
+  // can't be signed into and don't show on the leaderboard.
+  if (key === 'teams') return rows.filter(isTeamRow_);
+  return rows;
+}
+
+function isTeamRow_(t) {
+  return t.team !== '' && String(t.pin).trim() !== '' && !/^(https?:\/\/|www\.)/i.test(t.team);
 }
 
 function findTeam_(team) {
