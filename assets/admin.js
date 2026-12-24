@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241460';
-import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241460';
+import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241512';
+import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241512';
 
 const app = document.getElementById('app');
 const PW_KEY = 'xmasquiz.admin';
@@ -169,7 +169,7 @@ function markCard(q, a) {
   const suggested = a.points != null && a.points > 0 && a.points < q.points;
   return `<div class="mark-card" data-team="${esc(a.team)}" data-qid="${esc(q.id)}">
     <div class="muted small">${esc(a.team)}</div>
-    <div class="answer">${esc(a.answer)}</div>
+    <div class="answer">${a.answer.trim() ? esc(a.answer) : '<span class="muted">Nothing typed: judge it on the call</span>'}</div>
     ${suggested ? `<div class="small" style="color:var(--gold);margin-top:4px">Suggested ${a.points}: names the artist or the song, not both</div>` : ''}
     <div class="mark-actions">
       <button class="btn sm danger" data-pts="0">✗ Wrong</button>

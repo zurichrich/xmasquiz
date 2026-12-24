@@ -143,6 +143,7 @@ const ACTIONS = {
       for (let i = 1; i < rows.length; i++) {
         if (String(rows[i][0]) === team) {
           if (!rows[i][2]) sheet.getRange(i + 1, 3).setValue(new Date().toISOString());
+          addCreativeForJudging_(team);
           return {};
         }
       }
@@ -261,7 +262,21 @@ const ACTIONS = {
 /* Scoring                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Creative questions a team left blank still need judging (they may present on the call). */
+function addCreativeForJudging_(team) {
+  const answered = {};
+  readRows_('answers').forEach(function (a) { if (a.team === team) answered[a.qid] = true; });
+  readRows_('questions').forEach(function (q) {
+    if (q.id && /creative/i.test(String(q.round || '')) && !answered[q.id]) {
+      upsertAnswer_(team, q.id, { answer: '', updatedAt: new Date().toISOString(), points: '', status: 'pending' });
+    }
+  });
+}
+
 function autoScore_(q, answer) {
+  // The Creative round is judged by the quizmaster: never scored automatically, even if left blank
+  // (families may present their entry on the call rather than type it).
+  if (/creative/i.test(String(q.round || ''))) return { points: null, status: 'pending' };
   const pts = num_(q.points, 1);
   const keys = splitList_(q.answer);
   if (!String(answer).trim()) return { points: 0, status: 'auto' };
