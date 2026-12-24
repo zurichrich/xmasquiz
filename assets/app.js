@@ -304,9 +304,10 @@ function renderQuiz() {
         <span class="q-num">Question ${posInRound + 1} of ${round.questions.length}</span>
         <span class="badge gold">${q.points} ${q.points === 1 ? 'point' : 'points'}</span>
         ${q.type === 'mc' ? '<span class="badge">Multiple choice</span>' : ''}
+        ${q.past ? `<span class="badge past" title="This question first appeared in an old family quiz">📜 From the ${esc(q.past)} quiz</span>` : ''}
       </div>
       <div id="media"></div>
-      <h2 class="q-text">${esc(q.question)}</h2>
+      <h2 class="q-text ${q.question.length > 120 ? 'long' : ''}">${esc(q.question)}</h2>
       ${q.type === 'mc'
         ? `<div class="options" role="radiogroup">${q.options.map((o, i) => `
             <button class="option ${o === value ? 'selected' : ''}" role="radio" aria-checked="${o === value}" data-opt="${esc(o)}">

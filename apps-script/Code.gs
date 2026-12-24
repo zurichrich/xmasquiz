@@ -11,7 +11,8 @@
  * Tabs:
  *   Settings  key | value
  *   Teams     team | pin | finishedAt
- *   Questions id | round | type | question | media | options | answer | points
+ *   Questions id | round | type | question | media | options | answer | points | past
+ *             (past: optional year of the old family quiz a question comes from, shown as a badge)
  *   Answers   team | qid | answer | updatedAt | points | status
  *
  * Media: the Questions "media" column holds a file name from the "Public" folder that sits next to
@@ -26,7 +27,7 @@ const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 const SHEETS = {
   settings: ['key', 'value'],
   teams: ['team', 'pin', 'finishedAt'],
-  questions: ['id', 'round', 'type', 'question', 'media', 'options', 'answer', 'points'],
+  questions: ['id', 'round', 'type', 'question', 'media', 'options', 'answer', 'points', 'past'],
   answers: ['team', 'qid', 'answer', 'updatedAt', 'points', 'status'],
 };
 const TAB = { settings: 'Settings', teams: 'Teams', questions: 'Questions', answers: 'Answers' };
@@ -91,6 +92,7 @@ const ACTIONS = {
           media: String(q.media || ''),
           options: splitList_(q.options),
           points: num_(q.points, 1),
+          past: String(q.past || '').trim(),
         };
         const a = mine[out.id];
         out.myAnswer = a ? String(a.answer) : '';
@@ -181,6 +183,7 @@ const ACTIONS = {
         options: splitList_(q.options),
         answers: splitList_(q.answer),
         points: num_(q.points, 1),
+        past: String(q.past || '').trim(),
       };
     });
     const answers = readRows_('answers').map(function (a) {
@@ -266,9 +269,52 @@ function autoScore_(q, answer) {
   const given = normAnswer_(answer);
   const hit = keys.some(function (k) { return normAnswer_(k) === given; });
   if (type === 'mc') return { points: hit ? pts : 0, status: 'auto' };
-  // Free text: exact (normalised) match scores automatically; anything else waits for the host.
+  // Free text: exact (normalised) match scores automatically.
   if (hit) return { points: pts, status: 'auto' };
+  // "Artist - Song" keys: both parts named, in any order and wording, scores in full. One part
+  // waits for the host with half points suggested; neither waits with no suggestion.
+  let best = 0;
+  keys.forEach(function (k) {
+    const m = artistSongMatch_(k, given);
+    if (m) best = Math.max(best, (m.artist ? 1 : 0) + (m.song ? 1 : 0));
+  });
+  if (best === 2) return { points: pts, status: 'auto' };
+  if (best === 1) return { points: pts / 2, status: 'pending' };
   return { points: null, status: 'pending' };
+}
+
+const NAME_STOPWORDS_ = ['and', 'the', 'feat', 'featuring', 'with', 'his', 'her', 'their', 'orchestra'];
+
+/**
+ * For a key written "Artist - Song", says which parts a normalised answer names, or null when the
+ * key has no " - ". The song counts when its title appears (with or without any bracketed part, or
+ * the bracketed part alone), ignoring spaces, or when all its distinctive words appear. The artist
+ * counts when the full name appears or any distinctive word of it does (e.g. a surname).
+ */
+function artistSongMatch_(key, given) {
+  const parts = String(key).split(/\s+[-–—]\s+/);
+  if (parts.length < 2) return null;
+  const artist = parts[0];
+  const song = parts.slice(1).join(' - ');
+  const padded = ' ' + given + ' ';
+  const has = function (phrase) { return !!phrase && padded.indexOf(' ' + phrase + ' ') >= 0; };
+
+  const bracket = (song.match(/\(([^)]*)\)/) || [])[1] || '';
+  const songs = [song, song.replace(/\([^)]*\)/g, ' '), bracket].map(normAnswer_).filter(Boolean);
+  const compact = given.replace(/ /g, '');
+  const songHit = songs.some(function (t) {
+    if (has(t)) return true;
+    const c = t.replace(/ /g, '');
+    if (c.length >= 6 && compact.indexOf(c) >= 0) return true; // "every day" vs "everyday"
+    // every distinctive word present, in any order: "walk the line" for "I Walk the Line"
+    const w = t.split(' ').filter(function (x) { return x.length >= 3 && NAME_STOPWORDS_.indexOf(x) < 0; });
+    return w.length >= 2 && w.every(has);
+  });
+
+  const a = normAnswer_(artist);
+  const words = a.split(' ').filter(function (w) { return w.length >= 3 && NAME_STOPWORDS_.indexOf(w) < 0; });
+  const artistHit = has(a) || words.some(has);
+  return { artist: artistHit, song: songHit };
 }
 
 function leaderboard_() {
@@ -345,6 +391,7 @@ function readRows_(key) {
     head.forEach(function (h, i) { o[h] = row[i] === undefined ? '' : row[i]; });
     if ('team' in o) o.team = String(o.team).trim();
     if ('qid' in o) o.qid = String(o.qid);
+    if (key === 'questions') o.id = String(o.id).trim(); // a stray space must not turn a blank row into a question
     return o;
   });
 }
@@ -464,6 +511,7 @@ function norm_(s) {
 function normAnswer_(s) {
   return String(s)
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/['‘’`]/g, '') // "it's" and "its" match
     .toLowerCase()
     .replace(/&/g, ' and ')
     .replace(/[^a-z0-9 ]+/g, ' ')

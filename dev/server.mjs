@@ -89,6 +89,12 @@ const code = fs.readFileSync(path.join(ROOT, 'apps-script/Code.gs'), 'utf8')
   .replace(/const ADMIN_PASSWORD = '.*?';/, `const ADMIN_PASSWORD = ${JSON.stringify(ADMIN)};`);
 vm.runInContext(code, context, { filename: 'Code.gs' });
 context.setup();
+// Optional: QUESTIONS_JSON=/path/to/rows.json (an array of Questions-tab rows, header first) replaces the sample questions.
+if (process.env.QUESTIONS_JSON) {
+  const rows = JSON.parse(fs.readFileSync(process.env.QUESTIONS_JSON, 'utf8'));
+  sheets.get('Questions').rows = rows;
+  console.log(`Loaded ${rows.length - 1} question rows from ${process.env.QUESTIONS_JSON}`);
+}
 console.log(MEDIA_DIR ? `Media from ${MEDIA_DIR}` : 'MEDIA_DIR not set: picture and music questions will show an error');
 
 /* ---------------- HTTP ---------------- */

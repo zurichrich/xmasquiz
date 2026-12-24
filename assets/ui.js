@@ -1,18 +1,58 @@
 import { call, esc } from './api.js';
 
-export function snow(count = 36) {
+const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
+  <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
+  <path d="M20 17c5-8 13-8 18-4-3 1-3 4-1 6-4 1-6 4-5 7-5-2-9-5-12-9z" fill="#3aa45c"/>
+  <circle cx="17" cy="18" r="3.4" fill="#d6283b"/><circle cx="23" cy="18" r="3.4" fill="#e23a4b"/><circle cx="20" cy="13.5" r="3.4" fill="#c81f33"/>
+</svg>`;
+const FLAKES = ['❄', '❅', '❆'];
+
+/** Background: falling snow dots and snowflakes, the odd sprig of holly, and twinkling stars. */
+export function snow() {
   const el = document.querySelector('.snow');
   if (!el) return;
-  for (let i = 0; i < count; i++) {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const fall = (node, min, max, drift) => {
+    node.style.left = `${rnd(0, 100)}%`;
+    node.style.animationDuration = `${rnd(min, max)}s`;
+    node.style.animationDelay = `${-rnd(0, max)}s`;
+    node.style.setProperty('--drift', `${rnd(-drift, drift)}px`);
+    node.style.setProperty('--spin', `${rnd(-360, 360)}deg`);
+    el.appendChild(node);
+  };
+  for (let i = 0; i < 26; i++) { // soft dots
+    const d = document.createElement('i');
+    d.className = 'dot';
+    d.style.width = d.style.height = `${rnd(2, 6)}px`;
+    d.style.opacity = rnd(0.25, 0.7).toFixed(2);
+    fall(d, 10, 28, 40);
+  }
+  for (let i = 0; i < 16; i++) { // snowflakes
     const f = document.createElement('i');
-    const size = 2 + Math.random() * 5;
-    f.style.left = `${Math.random() * 100}%`;
-    f.style.width = f.style.height = `${size}px`;
-    f.style.opacity = (0.25 + Math.random() * 0.55).toFixed(2);
-    f.style.animationDuration = `${10 + Math.random() * 18}s`;
-    f.style.animationDelay = `${-Math.random() * 28}s`;
-    f.style.setProperty('--drift', `${-40 + Math.random() * 80}px`);
-    el.appendChild(f);
+    f.className = 'flake';
+    f.textContent = FLAKES[i % FLAKES.length];
+    f.style.fontSize = `${rnd(14, 30)}px`;
+    f.style.opacity = rnd(0.35, 0.8).toFixed(2);
+    fall(f, 14, 30, 60);
+  }
+  for (let i = 0; i < 6; i++) { // holly
+    const h = document.createElement('i');
+    h.className = 'holly';
+    h.innerHTML = HOLLY;
+    h.style.width = `${rnd(40, 60)}px`;
+    fall(h, 24, 40, 80);
+    h.style.setProperty('--spin', `${rnd(-40, 40)}deg`); // holly tumbles gently
+  }
+  for (let i = 0; i < 22; i++) { // stars, fixed and twinkling
+    const s = document.createElement('i');
+    s.className = 'star';
+    s.textContent = i % 4 ? '✦' : '★';
+    s.style.left = `${rnd(0, 100)}%`;
+    s.style.top = `${rnd(0, 70)}%`;
+    s.style.fontSize = `${rnd(8, 16)}px`;
+    s.style.animationDuration = `${rnd(2.5, 6)}s`;
+    s.style.animationDelay = `${-rnd(0, 6)}s`;
+    el.appendChild(s);
   }
 }
 

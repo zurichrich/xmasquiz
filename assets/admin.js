@@ -147,7 +147,7 @@ function marking() {
   const groups = d.questions.map((q) => ({ q, items: answersFor(q.id).filter((a) => a.status === 'pending') })).filter((g) => g.items.length);
   if (!groups.length) {
     el.innerHTML = `<div class="card center-state"><div class="big">✅</div><h2 class="display">All marked</h2>
-      <p class="muted">Free-text answers that don't exactly match an accepted answer show up here. Exact matches and multiple choice are scored automatically.</p></div>`;
+      <p class="muted">Free-text answers the quiz couldn't score on its own show up here. Exact matches, multiple choice, and answers naming both the artist and the song are scored automatically.</p></div>`;
     return;
   }
   el.innerHTML = groups.map(({ q, items }) => `
@@ -163,14 +163,17 @@ function marking() {
 }
 
 function markCard(q, a) {
-  const half = q.points > 1 ? Math.round((q.points / 2) * 2) / 2 : null;
+  const half = q.points / 2;
+  // The backend pre-fills half points when an "Artist - Song" answer names only one of the two.
+  const suggested = a.points != null && a.points > 0 && a.points < q.points;
   return `<div class="mark-card" data-team="${esc(a.team)}" data-qid="${esc(q.id)}">
     <div class="muted small">${esc(a.team)}</div>
     <div class="answer">${esc(a.answer)}</div>
+    ${suggested ? `<div class="small" style="color:var(--gold);margin-top:4px">Suggested ${a.points}: names the artist or the song, not both</div>` : ''}
     <div class="mark-actions">
       <button class="btn sm danger" data-pts="0">✗ Wrong</button>
-      ${half !== null ? `<button class="btn sm" data-pts="${half}">½ ${half}</button>` : ''}
-      <button class="btn sm primary" data-pts="${q.points}">✓ Correct (${q.points})</button>
+      <button class="btn sm ${suggested ? 'primary' : ''}" data-pts="${half}">½ ${half}</button>
+      <button class="btn sm ${suggested ? '' : 'primary'}" data-pts="${q.points}">✓ Correct (${q.points})</button>
       <input type="number" step="0.5" placeholder="Other" aria-label="Custom points">
       <button class="btn sm" data-custom>Set</button>
     </div></div>`;
