@@ -43,6 +43,20 @@ body {
 .snow .flake { color: #eaf4ff; text-shadow: 0 0 6px rgba(200, 225, 255, 0.6); }
 .snow .holly { opacity: 0.85; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .snow .holly svg { display: block; width: 100%; height: auto; }
+.snow .holly { pointer-events: auto; cursor: pointer; }
+.snow .holly.opened { visibility: hidden; }
+.xcard { position: fixed; z-index: 60; width: 132px; height: 92px; pointer-events: none; perspective: 500px; }
+.xcard-inside, .xcard-cover { position: absolute; inset: 0; border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,0.45); }
+.xcard-inside {
+  display: grid; place-items: center; text-align: center; background: #fffaf0; border: 3px solid #c81f33;
+  font-family: var(--display); font-weight: 700; font-size: 1.05rem; line-height: 1.1; color: #b3122a;
+}
+.xcard-cover {
+  display: grid; place-items: center; background: linear-gradient(135deg, #1f7a43, #2f8f4e); border: 3px solid #e9c46a;
+  transform-origin: left center; backface-visibility: hidden; animation: card-open 0.9s 0.25s ease-out forwards;
+}
+.xcard-cover svg { width: 64px; }
+@keyframes card-open { to { transform: rotateY(-165deg); } }
 .snow .pile { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; }
 .snow .star { color: #ffe9a8; text-shadow: 0 0 8px rgba(255, 220, 140, 0.8); animation: twinkle ease-in-out infinite; }
 @keyframes fall { to { transform: translate3d(var(--drift, 20px), calc(100vh + 60px), 0) rotate(var(--spin, 0deg)); } }

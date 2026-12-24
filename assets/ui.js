@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241328';
+import { call, esc } from './api.js?v=202612241333';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -47,6 +47,13 @@ export function snow() {
     h.style.width = `${rnd(40, 60)}px`;
     fall(h, 24, 40, 80);
     h.style.setProperty('--spin', `${rnd(-40, 40)}deg`); // holly tumbles gently
+    h.title = 'Click me';
+    h.addEventListener('click', () => {
+      if (h.classList.contains('opened')) return;
+      christmasCard(h.getBoundingClientRect(), pile);
+      h.classList.add('opened'); // hidden until it falls again from the top
+      h.addEventListener('animationiteration', () => h.classList.remove('opened'), { once: true });
+    });
   }
   for (let i = 0; i < 22; i++) { // stars, fixed and twinkling
     const s = document.createElement('i');
@@ -54,7 +61,7 @@ export function snow() {
     s.textContent = i % 4 ? '✦' : '★';
     s.style.left = `${rnd(0, 100)}%`;
     s.style.top = `${rnd(0, 70)}%`;
-    s.style.fontSize = `${rnd(8, 16)}px`;
+    s.style.fontSize = `${rnd(12, 22)}px`;
     s.style.animationDuration = `${rnd(2.5, 6)}s`;
     s.style.animationDelay = `${-rnd(0, 6)}s`;
     el.appendChild(s);
@@ -129,7 +136,43 @@ function snowPile(container) {
   window.addEventListener('resize', resize);
   setInterval(() => { try { sessionStorage.setItem(KEY, JSON.stringify(cols.map((v) => Math.round(v)))); } catch {} }, 5000);
   requestAnimationFrame(draw);
-  return { add };
+  const heightAt = (x) => cols[Math.max(0, Math.min(cols.length - 1, Math.round(x / STEP)))] || 0;
+  return { add, heightAt };
+}
+
+/**
+ * A little Christmas card that springs out of a clicked sprig of holly, opens to say
+ * "Happy Christmas", and keeps falling until it settles on the snow, then fades away.
+ */
+function christmasCard(from, pile) {
+  const W = 132, H = 92;
+  const card = document.createElement('div');
+  card.className = 'xcard';
+  card.setAttribute('role', 'img');
+  card.setAttribute('aria-label', 'A Christmas card saying Happy Christmas');
+  card.innerHTML = `<div class="xcard-inside"><span>Happy<br>Christmas</span></div><div class="xcard-cover">${HOLLY}</div>`;
+  const x0 = Math.max(4, Math.min(window.innerWidth - W - 4, from.left + from.width / 2 - W / 2));
+  const y0 = Math.max(4, from.top + from.height / 2 - H / 2);
+  card.style.left = `${x0}px`;
+  card.style.top = `${y0}px`;
+  document.body.appendChild(card);
+
+  const sway = (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 40);
+  const restY = window.innerHeight - H - Math.max(0, pile.heightAt(x0 + W / 2 + sway) - 18);
+  const drop = Math.max(0, restY - y0);
+  const duration = 1500 + drop * 9; // about 110 px a second, like a card fluttering down
+  const tilt = (Math.random() - 0.5) * 24;
+  card.animate([
+    { transform: 'translate(0, 0) rotate(0deg)' },
+    { transform: `translate(${sway * 0.6}px, ${drop * 0.25}px) rotate(${-tilt}deg)`, offset: 0.25 },
+    { transform: `translate(${-sway * 0.3}px, ${drop * 0.5}px) rotate(${tilt}deg)`, offset: 0.5 },
+    { transform: `translate(${sway * 0.8}px, ${drop * 0.75}px) rotate(${-tilt / 2}deg)`, offset: 0.75 },
+    { transform: `translate(${sway}px, ${drop}px) rotate(${tilt / 3}deg)` },
+  ], { duration, easing: 'ease-in-out', fill: 'forwards' }).finished.then(() => {
+    setTimeout(() => {
+      card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1200, fill: 'forwards' }).finished.then(() => card.remove());
+    }, 4000);
+  });
 }
 
 let toastTimer;
