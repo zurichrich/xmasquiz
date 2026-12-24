@@ -43,6 +43,7 @@ body {
 .snow .flake { color: #eaf4ff; text-shadow: 0 0 6px rgba(200, 225, 255, 0.6); }
 .snow .holly { opacity: 0.85; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
 .snow .holly svg { display: block; width: 100%; height: auto; }
+.snow .pile { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; }
 .snow .star { color: #ffe9a8; text-shadow: 0 0 8px rgba(255, 220, 140, 0.8); animation: twinkle ease-in-out infinite; }
 @keyframes fall { to { transform: translate3d(var(--drift, 20px), calc(100vh + 60px), 0) rotate(var(--spin, 0deg)); } }
 @keyframes twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.7); } 50% { opacity: 0.9; transform: scale(1.1); } }
@@ -142,7 +143,15 @@ input:disabled, textarea:disabled { opacity: .7; }
 .badge.green { color: var(--green); border-color: rgba(60,207,142,.35); background: rgba(60,207,142,.08); }
 .badge.red { color: #ffb4b7; border-color: rgba(239,90,95,.35); background: rgba(239,90,95,.1); }
 .badge.blue { color: var(--blue); border-color: rgba(122,167,255,.35); background: rgba(122,167,255,.08); }
-.badge.past { color: #f3dcae; border-color: rgba(214,170,98,.4); background: rgba(150,105,40,.18); }
+#qcard { position: relative; }
+#qcard.has-ribbon .q-head, #qcard.has-ribbon .q-text { padding-right: 56px; } /* keep text clear of the ribbon */
+.ribbon { position: absolute; top: 0; right: 0; z-index: 2; width: 150px; height: 150px; overflow: hidden; pointer-events: none; border-top-right-radius: var(--radius); }
+.ribbon span {
+  position: absolute; top: 34px; right: -50px; width: 210px; transform: rotate(45deg);
+  padding: 5px 0; text-align: center; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  color: #2a1a05; background: linear-gradient(90deg, #e9c46a, #f6dea0, #e9c46a);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+}
 .q-text { font-family: var(--display); font-size: clamp(1.35rem, 3.6vw, 1.8rem); font-weight: 600; line-height: 1.25; margin: 0 0 20px; }
 .q-text.long { font-size: clamp(1.1rem, 2.6vw, 1.3rem); line-height: 1.35; }
 

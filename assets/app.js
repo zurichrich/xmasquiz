@@ -299,12 +299,12 @@ function renderQuiz() {
         return `<button class="chip ${r === round ? 'active' : ''}" data-round="${esc(r.name)}">${esc(r.name)}<span class="count">${done}/${r.questions.length}</span></button>`;
       }).join('')}
     </nav>
-    <article class="card" id="qcard">
+    <article class="card ${q.past ? 'has-ribbon' : ''}" id="qcard">
+      ${q.past ? `<div class="ribbon" title="This question first appeared in an old family quiz"><span>From ${esc(q.past)} quiz</span></div>` : ''}
       <div class="q-head">
         <span class="q-num">Question ${posInRound + 1} of ${round.questions.length}</span>
         <span class="badge gold">${q.points} ${q.points === 1 ? 'point' : 'points'}</span>
         ${q.type === 'mc' ? '<span class="badge">Multiple choice</span>' : ''}
-        ${q.past ? `<span class="badge past" title="This question first appeared in an old family quiz">📜 From the ${esc(q.past)} quiz</span>` : ''}
       </div>
       <div id="media"></div>
       <h2 class="q-text ${q.question.length > 120 ? 'long' : ''}">${esc(q.question)}</h2>

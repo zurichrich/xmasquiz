@@ -7,17 +7,22 @@ const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
 </svg>`;
 const FLAKES = ['❄', '❅', '❆'];
 
-/** Background: falling snow dots and snowflakes, the odd sprig of holly, and twinkling stars. */
+/** Background: falling snow that piles up at the bottom, the odd sprig of holly, and twinkling stars. */
 export function snow() {
   const el = document.querySelector('.snow');
   if (!el) return;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const fall = (node, min, max, drift) => {
-    node.style.left = `${rnd(0, 100)}%`;
+  const pile = snowPile(el);
+  const fall = (node, min, max, drift, settles = 0) => {
+    const left = rnd(0, 100);
+    const dx = rnd(-drift, drift);
+    node.style.left = `${left}%`;
     node.style.animationDuration = `${rnd(min, max)}s`;
     node.style.animationDelay = `${-rnd(0, max)}s`;
-    node.style.setProperty('--drift', `${rnd(-drift, drift)}px`);
+    node.style.setProperty('--drift', `${dx}px`);
     node.style.setProperty('--spin', `${rnd(-360, 360)}deg`);
+    // Each time a flake reaches the bottom it adds to the drift where it landed.
+    if (settles) node.addEventListener('animationiteration', () => pile.add((left / 100) * window.innerWidth + dx, settles));
     el.appendChild(node);
   };
   for (let i = 0; i < 26; i++) { // soft dots
@@ -25,7 +30,7 @@ export function snow() {
     d.className = 'dot';
     d.style.width = d.style.height = `${rnd(2, 6)}px`;
     d.style.opacity = rnd(0.25, 0.7).toFixed(2);
-    fall(d, 10, 28, 40);
+    fall(d, 10, 28, 40, 1);
   }
   for (let i = 0; i < 16; i++) { // snowflakes
     const f = document.createElement('i');
@@ -33,7 +38,7 @@ export function snow() {
     f.textContent = FLAKES[i % FLAKES.length];
     f.style.fontSize = `${rnd(14, 30)}px`;
     f.style.opacity = rnd(0.35, 0.8).toFixed(2);
-    fall(f, 14, 30, 60);
+    fall(f, 14, 30, 60, 2);
   }
   for (let i = 0; i < 6; i++) { // holly
     const h = document.createElement('i');
@@ -54,6 +59,77 @@ export function snow() {
     s.style.animationDelay = `${-rnd(0, 6)}s`;
     el.appendChild(s);
   }
+}
+
+/**
+ * Snow that piles up along the bottom of the screen. Heights live in 4px columns; each landing adds
+ * a soft bump, and a little smoothing each frame turns the bumps into rolling drifts. The pile is
+ * kept for the browser session so it survives page reloads.
+ */
+function snowPile(container) {
+  const KEY = 'xmasquiz.snowpile';
+  const STEP = 4;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'pile';
+  container.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  let w = 0, h = 0, cols = [], dirty = true;
+  let saved = [];
+  try { saved = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch { saved = []; }
+
+  const maxH = () => Math.min(110, Math.max(50, window.innerHeight * 0.12));
+  function resize() {
+    const old = cols.length ? cols : saved;
+    w = window.innerWidth;
+    h = Math.ceil(maxH()) + 20;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    canvas.style.height = `${h}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.ceil(w / STEP) + 2;
+    cols = Array.from({ length: n }, (_, i) => (old.length ? old[Math.floor((i / n) * old.length)] || 0 : 0));
+    dirty = true;
+  }
+
+  function add(x, amount) {
+    const sigma = 34, peak = 1.6 * amount, cap = maxH();
+    const c = Math.round(x / STEP);
+    const span = Math.ceil((3 * sigma) / STEP);
+    for (let i = c - span; i <= c + span; i++) {
+      if (i < 0 || i >= cols.length) continue;
+      const d = (i - c) * STEP;
+      // Grows more slowly as it gets deep, so it never quite reaches the cap.
+      cols[i] = Math.min(cap, cols[i] + peak * Math.exp(-(d * d) / (2 * sigma * sigma)) * (1 - cols[i] / cap));
+    }
+    dirty = true;
+  }
+
+  function draw() {
+    if (dirty) {
+      for (let i = 1; i < cols.length - 1; i++) cols[i] = cols[i] * 0.9 + (cols[i - 1] + cols[i + 1]) * 0.05;
+      ctx.clearRect(0, 0, w, h);
+      const g = ctx.createLinearGradient(0, h - maxH(), 0, h);
+      g.addColorStop(0, 'rgba(240, 247, 255, 0.95)');
+      g.addColorStop(1, 'rgba(200, 220, 245, 0.9)');
+      ctx.fillStyle = g;
+      ctx.shadowColor = 'rgba(190, 215, 255, 0.55)';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      cols.forEach((v, i) => ctx.lineTo(i * STEP, h - v));
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+      dirty = false;
+    }
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  setInterval(() => { try { sessionStorage.setItem(KEY, JSON.stringify(cols.map((v) => Math.round(v)))); } catch {} }, 5000);
+  requestAnimationFrame(draw);
+  return { add };
 }
 
 let toastTimer;
