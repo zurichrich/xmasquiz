@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241518';
+import { call, esc } from './api.js?v=202612241524';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -67,27 +67,37 @@ export function snow() {
       h.addEventListener('animationiteration', () => h.classList.remove('opened'), { once: true });
     });
   }
-  for (let i = 0; i < 22; i++) { // five-pointed stars, fixed and twinkling; click one to explode it
-    const s = document.createElement('i');
-    s.className = 'star';
-    s.textContent = '★';
-    const place = () => {
-      s.style.left = `${rnd(0, 100)}%`;
-      s.style.top = `${rnd(0, 70)}%`;
-    };
-    place();
-    s.style.fontSize = `${rnd(14, 30)}px`; // same range as the snowflakes
-    s.style.animationDuration = `${rnd(2.5, 6)}s`;
-    s.style.animationDelay = `${-rnd(0, 6)}s`;
-    s.addEventListener('click', () => {
-      if (s.classList.contains('opened')) return;
-      const r = s.getBoundingClientRect();
-      explodeStar(r.left + r.width / 2, r.top + r.height / 2, parseFloat(s.style.fontSize));
-      s.classList.add('opened');
-      setTimeout(() => { place(); s.classList.remove('opened'); }, 4000 + Math.random() * 4000); // a new star appears elsewhere
+  const stars = [];
+  for (let i = 0; i < 22; i++) { // five-pointed stars that twinkle; click one and it zooms off and bursts
+    const st = document.createElement('i');
+    st.className = 'star';
+    st.textContent = '★';
+    st.style.fontSize = `${rnd(14, 30)}px`; // same range as the snowflakes
+    st.style.animationDuration = `${rnd(1.6, 4.5)}s`;
+    st.style.animationDelay = `${-rnd(0, 4.5)}s`;
+    st.addEventListener('click', () => {
+      if (st.classList.contains('opened')) return;
+      launchFlake(st, { star: true });
+      st.classList.add('opened');
+      setTimeout(() => { st.classList.remove('opened'); placeStar(st); }, 4000 + Math.random() * 4000);
     });
-    el.appendChild(s);
+    el.appendChild(st);
+    stars.push(st);
   }
+  // Stars hidden behind the quiz can't be clicked, so keep every star where nothing covers it.
+  const placeAll = () => stars.forEach((st) => { if (!st.classList.contains('opened')) placeStar(st); });
+  requestAnimationFrame(placeAll);
+  setInterval(() => stars.forEach((st) => {
+    if (st.classList.contains('opened')) return;
+    if (st.classList.contains('tucked') || !isClickable(st)) placeStar(st);
+  }), 2500);
+  window.addEventListener('resize', placeAll);
+  const starBtn = document.createElement('button');
+  starBtn.type = 'button';
+  starBtn.className = 'replace-stars';
+  starBtn.textContent = 'Replace stars';
+  starBtn.addEventListener('click', () => stars.forEach((st) => { st.classList.remove('opened'); placeStar(st); }));
+  document.body.appendChild(starBtn);
 }
 
 /**
@@ -167,19 +177,38 @@ function snowPile(container) {
   return { add, heightAt, clear };
 }
 
-/** A clicked snowflake rockets up off the top of the screen, leaving a sparkling vapour trail. */
-function launchFlake(flake) {
+/** True if a click at the middle of this element would reach it (nothing on top). */
+function isClickable(node) {
+  const r = node.getBoundingClientRect();
+  if (!r.width) return false;
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return hit === node;
+}
+
+/** Puts a star somewhere in the upper sky that isn't covered by the quiz; hides it if there's no room. */
+function placeStar(st) {
+  st.classList.remove('tucked');
+  for (let tries = 0; tries < 30; tries++) {
+    st.style.left = `${2 + Math.random() * 94}%`;
+    st.style.top = `${2 + Math.random() * 68}%`;
+    if (isClickable(st)) return;
+  }
+  st.classList.add('tucked');
+}
+
+/** A clicked snowflake (or star) rockets up the screen leaving a sparkling vapour trail; stars burst at the top. */
+function launchFlake(flake, { star = false } = {}) {
   const r = flake.getBoundingClientRect();
   const size = parseFloat(flake.style.fontSize) || 20;
   const rocket = document.createElement('div');
-  rocket.className = 'rocket-flake';
+  rocket.className = star ? 'rocket-flake rocket-star' : 'rocket-flake';
   rocket.textContent = flake.textContent;
   rocket.style.fontSize = `${size * 1.15}px`;
   document.body.appendChild(rocket);
 
   const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
   const wobble = (Math.random() - 0.5) * 120; // drifts a little sideways on the way up
-  const y1 = -80;
+  const y1 = star ? Math.min(60, y0 * 0.15) : -80; // stars burst just below the top edge
   const duration = 700 + Math.max(0, y0) * 0.6;
   const start = performance.now();
   let lastSpark = 0;
@@ -189,9 +218,12 @@ function launchFlake(flake) {
     const x = x0 + wobble * Math.sin(t * Math.PI * 0.9);
     const y = y0 + (y1 - y0) * e;
     rocket.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${t * 720}deg)`;
-    if (now - lastSpark > 16) { sparkle(x, y + size * 0.4, size); lastSpark = now; }
+    if (now - lastSpark > 16) { sparkle(x, y + size * 0.4, size, star ? STAR_COLOURS : SPARK_COLOURS); lastSpark = now; }
     if (t < 1) requestAnimationFrame(step);
-    else rocket.remove();
+    else {
+      rocket.remove();
+      if (star) explodeStar(x, y, size);
+    }
   };
   requestAnimationFrame(step);
 }
@@ -232,7 +264,7 @@ function explodeStar(x, y, size) {
     ], { duration: 900 + Math.random() * 600, easing: 'cubic-bezier(.15,.7,.35,1)', fill: 'forwards' }).finished.then(() => p.remove());
   }
 }
-function sparkle(x, y, size) {
+function sparkle(x, y, size, colours = SPARK_COLOURS) {
   for (let i = 0; i < 2; i++) {
     const p = document.createElement('i');
     p.className = 'spark';
@@ -240,7 +272,7 @@ function sparkle(x, y, size) {
     p.style.width = p.style.height = `${s}px`;
     p.style.left = `${x + (Math.random() - 0.5) * size * 0.5}px`;
     p.style.top = `${y + (Math.random() - 0.5) * size * 0.3}px`;
-    p.style.background = SPARK_COLOURS[(Math.random() * SPARK_COLOURS.length) | 0];
+    p.style.background = colours[(Math.random() * colours.length) | 0];
     document.body.appendChild(p);
     const dx = (Math.random() - 0.5) * 30, dy = 10 + Math.random() * 40;
     p.animate([

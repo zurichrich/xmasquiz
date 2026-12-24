@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241518';
-import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612241518';
+import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241524';
+import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612241524';
 
 const app = document.getElementById('app');
 const TOKEN_KEY = 'xmasquiz.token';
