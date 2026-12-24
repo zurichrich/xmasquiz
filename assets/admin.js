@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241348';
-import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241348';
+import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241460';
+import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241460';
 
 const app = document.getElementById('app');
 const PW_KEY = 'xmasquiz.admin';

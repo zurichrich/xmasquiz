@@ -69,7 +69,7 @@ const toBuf = (v) => (typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.fr
 const props = {};
 const context = vm.createContext({
   console,
-  SpreadsheetApp: { getActive: () => spreadsheet },
+  SpreadsheetApp: { getActive: () => spreadsheet, flush: () => {} },
   DriveApp: { getFileById: () => ({ getParents: () => iter([privateFolder]) }), getFolderById: () => publicFolder },
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },

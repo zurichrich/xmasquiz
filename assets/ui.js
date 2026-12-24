@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241348';
+import { call, esc } from './api.js?v=202612241460';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -255,15 +255,38 @@ export function showHide(root) {
 }
 
 let toastTimer;
-export function toast(message) {
+/**
+ * Small message at the bottom of the screen. Options: `action` ({ label, onClick }) adds a button,
+ * `error` styles it as a warning, and `ms` sets how long it stays (0 = until dismissed).
+ */
+export function toast(message, { action = null, error = false, ms = 4000 } = {}) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
-  t.className = 'toast';
-  t.setAttribute('role', 'status');
-  t.textContent = message;
+  t.className = error ? 'toast toast-error' : 'toast';
+  t.setAttribute('role', error ? 'alert' : 'status');
+  const text = document.createElement('span');
+  text.textContent = message;
+  t.appendChild(text);
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn sm';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { t.remove(); action.onClick(); });
+    t.appendChild(b);
+  }
+  if (error) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'toast-close';
+    x.setAttribute('aria-label', 'Dismiss');
+    x.textContent = '×';
+    x.addEventListener('click', () => t.remove());
+    t.appendChild(x);
+  }
   document.body.appendChild(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 4000);
+  if (ms) toastTimer = setTimeout(() => t.remove(), ms);
 }
 
 /** In-page confirm dialog. Resolves true on confirm, false on cancel. */

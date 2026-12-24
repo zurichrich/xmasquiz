@@ -97,7 +97,8 @@ h1, h2, h3 { margin: 0; line-height: 1.15; }
 
 /* ---------- cards ---------- */
 .card {
-  background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.035));
+  /* Solid, so the falling snow and the drift behind it never show through questions or pictures. */
+  background: linear-gradient(180deg, #192032, #131927);
   border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
   box-shadow: var(--shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
@@ -195,7 +196,7 @@ input:disabled, textarea:disabled { opacity: .7; }
 .q-text { font-family: var(--display); font-size: clamp(1.35rem, 3.6vw, 1.8rem); font-weight: 600; line-height: 1.25; margin: 0 0 20px; }
 .q-text.long { font-size: clamp(1.1rem, 2.6vw, 1.3rem); line-height: 1.35; }
 
-.media { margin: 0 0 20px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: rgba(0,0,0,0.3); }
+.media { position: relative; z-index: 1; margin: 0 0 20px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: #0b0f19; }
 .media img { display: block; width: 100%; max-height: 420px; object-fit: contain; cursor: zoom-in; }
 .media video { display: block; width: 100%; max-height: 420px; }
 .audio-player { display: flex; align-items: center; gap: 14px; padding: 16px; }
@@ -284,6 +285,10 @@ button.row:hover { border-color: var(--border-strong); }
 .lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; box-shadow: var(--shadow); cursor: zoom-out; }
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; padding: 10px 16px; border-radius: 12px; background: #1b2438; border: 1px solid var(--border-strong); box-shadow: var(--shadow); font-size: 0.9rem; animation: fade .2s ease; }
+.toast { display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); }
+.toast-error { background: #3a1620; border-color: rgba(255, 110, 130, 0.55); color: #ffd9de; }
+.toast-close { border: 0; background: transparent; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 0 2px; opacity: .8; }
+.toast-close:hover { opacity: 1; }
 
 .loading { display: grid; place-items: center; min-height: 50vh; }
 .loading .spinner { width: 34px; height: 34px; border-width: 3px; }

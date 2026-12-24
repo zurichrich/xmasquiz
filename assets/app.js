@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241348';
-import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612241348';
+import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612241460';
+import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612241460';
 
 const app = document.getElementById('app');
 const TOKEN_KEY = 'xmasquiz.token';
@@ -14,6 +14,8 @@ const state = {
   drafts: {},        // qid → current answer in the UI
   saving: {},        // qid → Promise
   status: {},        // qid → 'saving' | 'ok' | 'err'
+  savingSince: {},   // qid → when a save for it started (while in flight)
+  savedAt: {},       // qid → when this device last finished saving it
   remote: {},        // qid → true when another device changed it since we last looked
   timers: {},
   syncing: null,     // Promise of the sync request in flight
@@ -43,8 +45,8 @@ async function loadQuiz() {
 }
 
 /** Take a fresh `quiz` response. Returns the ids of answers another device changed. */
-function applyQuiz(data) {
-  const changed = mergeAnswers(data.questions);
+function applyQuiz(data, sentAt = 0) {
+  const changed = mergeAnswers(data.questions, sentAt);
   state.data = data;
   document.title = data.settings.title;
   state.rounds = [];
@@ -63,11 +65,14 @@ function applyQuiz(data) {
  * ours unless this device has an unsaved edit to that question, in which case ours is kept and
  * will be saved over it.
  */
-function mergeAnswers(questions) {
+function mergeAnswers(questions, sentAt = 0) {
   const changed = [];
   for (const q of questions) {
     const server = q.myAnswer ?? '';
     const known = state.saved[q.id];
+    // A reply can be older than this device's own save of the same question (the save landed while
+    // the sync was on its way back). That is not another device's change, so don't undo it.
+    if (sentAt && (q.id in state.savingSince || (state.savedAt[q.id] || 0) >= sentAt)) continue;
     if (known === undefined) {
       state.saved[q.id] = server;
       if (!(q.id in state.drafts)) state.drafts[q.id] = server;
@@ -114,9 +119,10 @@ function syncNow() {
 async function doSync() {
   try {
     const before = state.data;
+    const sentAt = Date.now();
     const data = await call('quiz', { token: state.token });
     const current = before.questions[state.index]?.id;
-    const changed = applyQuiz(data); // also puts data.questions into round order, like before.questions
+    const changed = applyQuiz(data, sentAt); // also puts data.questions into round order, like before.questions
     const shape = (qs) => JSON.stringify(qs.map((q) => [q.id, q.round, q.question, q.media, q.options, q.points]));
     const sameQuestions = shape(data.questions) === shape(before.questions);
     const i = data.questions.findIndex((q) => q.id === current);
@@ -220,7 +226,7 @@ function renderLogin(error = '') {
 function signOut() {
   clearTimeout(syncTimer);
   localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: '', data: null, saved: {}, drafts: {}, status: {}, remote: {}, index: 0, view: 'quiz' });
+  Object.assign(state, { token: '', data: null, saved: {}, drafts: {}, status: {}, remote: {}, savingSince: {}, savedAt: {}, index: 0, view: 'quiz' });
   renderLogin();
 }
 
@@ -446,9 +452,11 @@ async function save(qid) {
     const value = state.drafts[qid] ?? '';
     if (value === (state.saved[qid] ?? '')) return;
     setStatus(qid, 'saving');
+    state.savingSince[qid] = Date.now();
     try {
       await call('save', { token: state.token, qid, answer: value });
       state.saved[qid] = value;
+      state.savedAt[qid] = Date.now();
       setStatus(qid, (state.drafts[qid] ?? '') === value ? 'ok' : 'saving');
     } catch (err) {
       setStatus(qid, 'err', err.message);
@@ -456,6 +464,8 @@ async function save(qid) {
         toast(err.message);
         await loadQuiz();
       }
+    } finally {
+      delete state.savingSince[qid];
     }
   });
   state.saving[qid] = p.catch(() => {});
@@ -465,6 +475,16 @@ async function save(qid) {
 function setStatus(qid, s, msg = '') {
   state.status[qid] = { s, msg };
   renderSaveState(qid);
+  // A save can fail after the family has moved on, where the inline "Not saved" message can't be
+  // seen, so warn wherever they are and offer a way back.
+  const i = state.data ? state.data.questions.findIndex((q) => q.id === qid) : -1;
+  if (s === 'err' && i >= 0 && (state.view !== 'quiz' || i !== state.index)) {
+    toast(`Your answer to question ${qid} didn't save: ${msg}`, {
+      error: true,
+      ms: 0,
+      action: { label: 'Go to it', onClick: () => { state.view = 'quiz'; goTo(i); save(qid); } },
+    });
+  }
 }
 
 function renderSaveState(qid) {
