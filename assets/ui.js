@@ -1,4 +1,4 @@
-import { call, esc } from './api.js?v=202612241524';
+import { call, esc } from './api.js?v=202612241700';
 
 const HOLLY = `<svg viewBox="0 0 40 32" aria-hidden="true">
   <path d="M20 17C15 9 7 9 2 13c3 1 3 4 1 6 4 1 6 4 5 7 5-2 9-5 12-9z" fill="#2f8f4e"/>
@@ -52,12 +52,40 @@ export function snow() {
       f.addEventListener('animationiteration', () => f.classList.remove('opened'), { once: true });
     });
   }
+  // Holly falls in its own layer in front of the page so every sprig can be clicked. Where there's
+  // room it keeps to the clear space either side of the quiz, so it doesn't drift over the questions.
+  const front = document.createElement('div');
+  front.className = 'snow snow-front';
+  document.body.appendChild(front);
+  const hollyLane = (h, w) => {
+    const W = window.innerWidth;
+    const shell = document.querySelector('.shell');
+    const s = shell ? shell.getBoundingClientRect() : null;
+    const pad = 24; // room for the gentle sideways drift
+    const lanes = [];
+    if (s && s.width) {
+      if (s.left - w - pad * 2 > 0) lanes.push([pad, s.left - w - pad]);
+      if (W - s.right - w - pad * 2 > 0) lanes.push([s.right + pad, W - w - pad]);
+    }
+    const total = lanes.reduce((n, [a, b]) => n + (b - a), 0);
+    let x = rnd(0, Math.max(0, W - w));
+    if (total > 0) {
+      let r = Math.random() * total;
+      for (const [a, b] of lanes) { if (r <= b - a) { x = a + r; break; } r -= b - a; }
+    }
+    h.style.left = `${x}px`;
+    h.style.setProperty('--drift', `${rnd(-pad, pad)}px`);
+  };
   for (let i = 0; i < 6; i++) { // holly
     const h = document.createElement('i');
     h.className = 'holly';
     h.innerHTML = HOLLY;
-    h.style.width = `${rnd(40, 60)}px`;
+    const w = rnd(40, 60);
+    h.style.width = `${w}px`;
     fall(h, 24, 40, 80);
+    front.appendChild(h);
+    hollyLane(h, w);
+    h.addEventListener('animationiteration', () => hollyLane(h, w)); // new lane each time it falls
     h.style.setProperty('--spin', `${rnd(-40, 40)}deg`); // holly tumbles gently
     h.title = 'Click me';
     h.addEventListener('click', () => {

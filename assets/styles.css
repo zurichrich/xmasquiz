@@ -70,6 +70,7 @@ body {
 }
 .xcard-cover svg { width: 64px; }
 @keyframes card-open { to { transform: rotateY(-165deg); } }
+.snow-front { z-index: 3; }
 .snow .pile { position: absolute; left: 0; bottom: 0; width: 100%; pointer-events: none; }
 .snow .star { color: #ffe9a8; text-shadow: 0 0 8px rgba(255, 220, 140, 0.8); animation: twinkle linear infinite; }
 .snow .star.tucked { display: none; }
