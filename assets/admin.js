@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate } from './api.js?v=202612241700';
-import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612241700';
+import { call, esc, mediaKind, fmtDate } from './api.js?v=202612281230';
+import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612281230';
 
 const app = document.getElementById('app');
 const PW_KEY = 'xmasquiz.admin';
@@ -120,7 +120,7 @@ function overview() {
         <h3 style="margin-bottom:6px">Quiz controls</h3>
         <p class="muted small" style="margin:0 0 6px">${d.settings.opensAt ? `Opens ${esc(fmtDate(d.settings.opensAt))} · ` : ''}${d.settings.closesAt ? `Closes ${esc(fmtDate(d.settings.closesAt))}` : 'No closing time set'}. Change dates in the Settings tab of the sheet.</p>
         ${toggle('showLeaderboard', 'Show leaderboard to teams', 'Teams see the running totals.')}
-        ${toggle('revealAnswers', 'Reveal answers & scores', 'Teams that have submitted, or everyone once the quiz closes, see the correct answers and their marks.')}
+        ${toggle('revealAnswers', 'Reveal answers & scores', 'All teams that have submitted, and everyone once the quiz closes, see the correct answers and their marks. To show only some teams, leave this off and use Show results in Teams.')}
       </section>
     </div>`;
   el.querySelectorAll('[data-setting]').forEach((input) => input.addEventListener('change', async () => {
@@ -273,16 +273,32 @@ function teams() {
   const d = state.data;
   const el = document.getElementById('tab');
   el.innerHTML = `<section class="card">
-    <p class="muted small" style="margin:0 0 12px">Add teams and PINs in the Teams tab of the Google Sheet. Reopen a team if they submitted by mistake.</p>
+    <p class="muted small" style="margin:0 0 12px">Add teams and PINs in the Teams tab of the Google Sheet. Reopen a team if they submitted by mistake.
+      Tick <b>Show results</b> to let a team that has submitted see the correct answers and their marks, while others are still playing.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Team</th><th class="num">Answered</th><th class="num">Points</th><th class="num">To mark</th><th>Submitted</th><th></th></tr></thead>
+      <thead><tr><th>Team</th><th class="num">Answered</th><th class="num">Points</th><th class="num">To mark</th><th>Submitted</th><th>Show results</th><th></th></tr></thead>
       <tbody>${d.teams.map((t) => {
         const lb = d.leaderboard.find((x) => x.team === t.team) || { points: 0, pending: 0 };
         const answered = d.answers.filter((a) => a.team === t.team && a.answer.trim()).length;
         return `<tr><td><b>${esc(t.team)}</b></td><td class="num">${answered}/${d.questions.length}</td><td class="num">${lb.points}</td>
           <td class="num">${lb.pending || ''}</td><td>${t.finishedAt ? esc(fmtDate(t.finishedAt)) : '<span class="muted">Not yet</span>'}</td>
+          <td>${t.finishedAt
+            ? `<label class="switch"><input type="checkbox" data-results="${esc(t.team)}" ${t.showResults || d.settings.revealAnswers ? 'checked' : ''} ${d.settings.revealAnswers ? 'disabled title="Everyone who has submitted sees results: Reveal answers is on"' : ''}><span></span></label>`
+            : '<span class="muted small">After they submit</span>'}</td>
           <td>${t.finishedAt ? `<button class="btn sm" data-reopen="${esc(t.team)}">Reopen</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div></section>`;
+  el.querySelectorAll('[data-results]').forEach((input) => input.addEventListener('change', async () => {
+    const team = input.dataset.results;
+    try {
+      await call('setTeamResults', { password: state.password, team, value: input.checked });
+      const t = d.teams.find((x) => x.team === team);
+      if (t) t.showResults = input.checked;
+      toast(input.checked ? `${team} can now see their results` : `Results hidden from ${team}`);
+    } catch (err) {
+      input.checked = !input.checked;
+      toast(err.message);
+    }
+  }));
   el.querySelectorAll('[data-reopen]').forEach((b) => b.addEventListener('click', async () => {
     const ok = await modal({ title: `Reopen ${b.dataset.reopen}?`, body: 'They will be able to change their answers again until they resubmit.', confirm: 'Reopen' });
     if (!ok) return;

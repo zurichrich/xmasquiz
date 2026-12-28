@@ -26,7 +26,7 @@ const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 
 const SHEETS = {
   settings: ['key', 'value'],
-  teams: ['team', 'pin', 'finishedAt'],
+  teams: ['team', 'pin', 'finishedAt', 'showResults'],
   questions: ['id', 'round', 'type', 'question', 'media', 'options', 'answer', 'points', 'past'],
   answers: ['team', 'qid', 'answer', 'updatedAt', 'points', 'status'],
 };
@@ -75,7 +75,9 @@ const ACTIONS = {
     const state = quizState_(settings);
     const teamRow = findTeam_(team);
     const finished = !!teamRow.finishedAt;
-    const reveal = settings.revealAnswers && (state === 'closed' || finished);
+    // Everyone sees results once revealed (submitted teams straight away, the rest when it closes);
+    // the quizmaster can also show results to chosen submitted teams while others are still playing.
+    const reveal = (settings.revealAnswers && (state === 'closed' || finished)) || (finished && bool_(teamRow.showResults));
     const mine = {};
     readRows_('answers').forEach(function (a) {
       if (a.team === team) mine[a.qid] = a;
@@ -198,7 +200,7 @@ const ACTIONS = {
       };
     });
     const teams = readRows_('teams').filter(function (t) { return t.team !== ''; }).map(function (t) {
-      return { team: String(t.team), finishedAt: dateStr_(t.finishedAt) };
+      return { team: String(t.team), finishedAt: dateStr_(t.finishedAt), showResults: bool_(t.showResults) };
     });
     const settings = publicSettings_();
     return {
@@ -239,6 +241,24 @@ const ACTIONS = {
       }
       sheet.appendRow([b.key, b.value ? 'TRUE' : 'FALSE']);
       return {};
+    });
+  },
+
+  /** Show (or hide) the correct answers and marks to one team that has submitted. */
+  setTeamResults: function (b) {
+    requireAdmin_(b.password);
+    return withLock_(function () {
+      const sheet = sheet_('teams');
+      const col = SHEETS.teams.indexOf('showResults') + 1;
+      if (!String(sheet.getRange(1, col).getValue()).trim()) sheet.getRange(1, col).setValue('showResults');
+      const rows = sheet.getDataRange().getValues();
+      for (let i = 1; i < rows.length; i++) {
+        if (String(rows[i][0]).trim() === String(b.team)) {
+          sheet.getRange(i + 1, col).setValue(b.value ? 'TRUE' : '');
+          return {};
+        }
+      }
+      throw new UserError('Unknown team');
     });
   },
 

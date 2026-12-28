@@ -31,6 +31,7 @@ class Sheet {
     const sheet = this;
     if (typeof a === 'string') return { setNumberFormat() { return this; }, setFontWeight() { return this; } };
     return {
+      getValue() { return (sheet.rows[a - 1] || [])[col - 1] ?? ''; },
       setValue(v) { (sheet.rows[a - 1] ||= [])[col - 1] = v; return this; },
       setValues(vals) {
         vals.forEach((r, i) => r.forEach((v, j) => { (sheet.rows[a - 1 + i] ||= [])[col - 1 + j] = v; }));
