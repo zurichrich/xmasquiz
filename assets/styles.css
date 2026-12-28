@@ -280,9 +280,9 @@ button.row:hover { border-color: var(--border-strong); }
 .leader { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(0,0,0,0.2); border: 1px solid var(--border); }
 .leader + .leader { margin-top: 8px; }
 .leader .rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 0.875rem; background: var(--surface-2); }
-.leader:nth-child(1) .rank { background: linear-gradient(135deg, #ffe08a, #e9a93b); color: #23180a; }
-.leader:nth-child(2) .rank { background: linear-gradient(135deg, #eef1f6, #a9b2c3); color: #1a1f2b; }
-.leader:nth-child(3) .rank { background: linear-gradient(135deg, #f0b48a, #b8703f); color: #2a1407; }
+.leader.r1 .rank { background: linear-gradient(135deg, #ffe08a, #e9a93b); color: #23180a; }
+.leader.r2 .rank { background: linear-gradient(135deg, #eef1f6, #a9b2c3); color: #1a1f2b; }
+.leader.r3 .rank { background: linear-gradient(135deg, #f0b48a, #b8703f); color: #2a1407; }
 .leader .name { flex: 1; font-weight: 650; }
 .leader .pts { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
 

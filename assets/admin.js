@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate } from './api.js?v=202612281230';
-import { toast, modal, loadMedia, audioPlayer, lightbox, showHide } from './ui.js?v=202612281230';
+import { call, esc, mediaKind, fmtDate } from './api.js?v=202612281640';
+import { toast, modal, loadMedia, audioPlayer, lightbox, showHide, rankOf } from './ui.js?v=202612281640';
 
 const app = document.getElementById('app');
 const PW_KEY = 'xmasquiz.admin';
@@ -112,7 +112,7 @@ function overview() {
         <h3 style="margin-bottom:6px">Leaderboard</h3>
         <p class="muted small" style="margin:0 0 14px">Pending answers aren't counted until you mark them.</p>
         <div>${d.leaderboard.map((t, i) => `
-          <div class="leader"><span class="rank">${i + 1}</span>
+          <div class="leader r${rankOf(d.leaderboard, i)}"><span class="rank">${rankOf(d.leaderboard, i)}</span>
             <span class="name">${esc(t.team)} ${t.finished ? '<span class="badge green">Submitted</span>' : ''} ${t.pending ? `<span class="badge blue">${t.pending} to mark</span>` : ''}</span>
             <span class="pts">${t.points}</span></div>`).join('') || '<p class="muted">No teams yet. Add them in the Teams tab of the Google Sheet.</p>'}</div>
       </section>

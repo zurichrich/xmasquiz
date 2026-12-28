@@ -1,5 +1,5 @@
-import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612281230';
-import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide } from './ui.js?v=202612281230';
+import { call, esc, mediaKind, fmtDate, ApiError } from './api.js?v=202612281640';
+import { snow, toast, modal, lightbox, loadMedia, audioPlayer, showHide, rankOf } from './ui.js?v=202612281640';
 
 const app = document.getElementById('app');
 const TOKEN_KEY = 'xmasquiz.token';
@@ -661,7 +661,7 @@ async function showLeaderboard() {
     modal({
       title: '🏆 Leaderboard',
       html: leaderboard.map((t, i) => `
-        <div class="leader"><span class="rank">${i + 1}</span><span class="name">${esc(t.team)}${t.team === state.data.team ? ' <span class="badge gold">You</span>' : ''}</span>
+        <div class="leader r${rankOf(leaderboard, i)}"><span class="rank">${rankOf(leaderboard, i)}</span><span class="name">${esc(t.team)}${t.team === state.data.team ? ' <span class="badge gold">You</span>' : ''}</span>
         <span class="pts">${t.points}</span></div>`).join('') || '<p class="muted">No scores yet.</p>',
       confirm: 'Close',
       cancel: false,
