@@ -10,7 +10,7 @@
  *
  * Tabs:
  *   Settings  key | value
- *   Teams     team | pin | finishedAt   (rows without a PIN, or starting with a link, are ignored)
+ *   Teams     team | pin | finishedAt | showResults | hideScore   (rows without a PIN, or starting with a link, are ignored)
  *   Questions id | round | type | question | media | options | answer | points | past
  *             (past: optional year of the old family quiz a question comes from, shown as a badge)
  *   Answers   team | qid | answer | updatedAt | points | status
@@ -26,7 +26,7 @@ const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
 
 const SHEETS = {
   settings: ['key', 'value'],
-  teams: ['team', 'pin', 'finishedAt', 'showResults'],
+  teams: ['team', 'pin', 'finishedAt', 'showResults', 'hideScore'],
   questions: ['id', 'round', 'type', 'question', 'media', 'options', 'answer', 'points', 'past'],
   answers: ['team', 'qid', 'answer', 'updatedAt', 'points', 'status'],
 };
@@ -154,9 +154,11 @@ const ACTIONS = {
   },
 
   leaderboard: function (b) {
-    requireTeam_(b.token);
+    const me = requireTeam_(b.token);
     if (!publicSettings_().showLeaderboard) throw new UserError('The leaderboard is hidden for now');
-    return { leaderboard: leaderboard_() };
+    const hidden = {};
+    readRows_('teams').forEach(function (t) { if (bool_(t.hideScore)) hidden[String(t.team)] = true; });
+    return { leaderboard: leaderboard_().filter(function (t) { return !hidden[t.team] || t.team === me; }) };
   },
 
   media: function (b) {
@@ -200,7 +202,7 @@ const ACTIONS = {
       };
     });
     const teams = readRows_('teams').filter(function (t) { return t.team !== ''; }).map(function (t) {
-      return { team: String(t.team), finishedAt: dateStr_(t.finishedAt), showResults: bool_(t.showResults) };
+      return { team: String(t.team), finishedAt: dateStr_(t.finishedAt), showResults: bool_(t.showResults), hideScore: bool_(t.hideScore) };
     });
     const settings = publicSettings_();
     return {
@@ -247,19 +249,12 @@ const ACTIONS = {
   /** Show (or hide) the correct answers and marks to one team that has submitted. */
   setTeamResults: function (b) {
     requireAdmin_(b.password);
-    return withLock_(function () {
-      const sheet = sheet_('teams');
-      const col = SHEETS.teams.indexOf('showResults') + 1;
-      if (!String(sheet.getRange(1, col).getValue()).trim()) sheet.getRange(1, col).setValue('showResults');
-      const rows = sheet.getDataRange().getValues();
-      for (let i = 1; i < rows.length; i++) {
-        if (String(rows[i][0]).trim() === String(b.team)) {
-          sheet.getRange(i + 1, col).setValue(b.value ? 'TRUE' : '');
-          return {};
-        }
-      }
-      throw new UserError('Unknown team');
-    });
+    return setTeamFlag_(b.team, 'showResults', b.value);
+  },
+
+  setTeamHidden: function (b) {
+    requireAdmin_(b.password);
+    return setTeamFlag_(b.team, 'hideScore', b.value);
   },
 
   reopenTeam: function (b) {
@@ -350,6 +345,22 @@ function artistSongMatch_(key, given) {
   const words = a.split(' ').filter(function (w) { return w.length >= 3 && NAME_STOPWORDS_.indexOf(w) < 0; });
   const artistHit = has(a) || words.some(has);
   return { artist: artistHit, song: songHit };
+}
+
+function setTeamFlag_(team, name, value) {
+  return withLock_(function () {
+    const sheet = sheet_('teams');
+    const col = SHEETS.teams.indexOf(name) + 1;
+    if (!String(sheet.getRange(1, col).getValue()).trim()) sheet.getRange(1, col).setValue(name);
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0]).trim() === String(team)) {
+        sheet.getRange(i + 1, col).setValue(value ? 'TRUE' : '');
+        return {};
+      }
+    }
+    throw new UserError('Unknown team');
+  });
 }
 
 function leaderboard_() {
